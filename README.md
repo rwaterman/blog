@@ -168,7 +168,7 @@ flowchart LR
   GH[GitHub Actions<br/>Go + Hugo extended, OIDC] -->|hugo build, s3 sync, invalidate| S3[(S3 bucket<br/>private, OAC)]
   U[Browser] --> R53[Route53<br/>A/AAAA alias] --> CF[CloudFront<br/>ACM cert + rewrite Function]
   CF --> S3
-  WAF[Account WAF WebACL<br/>prod only, owned by aws-orgs] -. associated .-> CF
+  WAF[WAF WebACL<br/>one per stage, Free plan] -. associated .-> CF
 ```
 
 The home region is `us-west-2`; everything that can live there does (bucket,
@@ -183,7 +183,7 @@ It fails at synth when the credentials belong to a different account than the st
 | Stack | Region | Contents |
 | --- | --- | --- |
 | `BlogShared` | us-west-2 | `blog-infra-deploy` role (imports the account's OIDC provider) |
-| `BlogCert<Env>` | us-east-1 | That environment's DNS-validated ACM certificate |
+| `BlogCert<Env>` | us-east-1 | That environment's DNS-validated ACM certificate and web ACL |
 | `BlogSite<Env>` | us-west-2 | Bucket, distribution, DNS, content role, SSM params |
 
 ### `BlogShared`
@@ -209,11 +209,12 @@ environment-scoped OIDC role that may only write to that environment's bucket an
 its distribution; and SSM parameters `/blog/<env>/bucket-name` and
 `/blog/<env>/distribution-id` that the deploy workflow resolves at run time.
 
-In prod, the distribution attaches the account's CloudFront WebACL (geo-block of sanctioned
-countries, per-IP rate limit, AWS IP-reputation list) by reading its ARN from SSM
-`/account/cloudfront-webacl-arn` (us-west-2) as a CloudFormation dynamic reference resolved at
-deployment time, so WAF rules are defined in one place for all three sites. Dev has no web
-ACL.
+Every distribution is subscribed to the CloudFront flat-rate Free plan ($0 per month, no
+overage charges, 1 million requests and 100 GB per month). The plan requires a web ACL that no
+other distribution uses, so each stage owns one in `BlogCert<Env>`: a geo-block of sanctioned
+countries, a per-IP rate limit and the AWS IP-reputation list. The Free plan allows at most
+five rules, a five-minute rate-limit window and three subscriptions per account, and it requires
+every edge location (no price class restriction).
 
 Pass `-c attachDomains=false` to deploy a distribution with its certificate but without the
 domain names and Route 53 records (used while moving a domain between accounts). It

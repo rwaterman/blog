@@ -88,25 +88,26 @@ describe('role trust', () => {
   }
 });
 
-describe('web ACL', () => {
-  it('dev has no web ACL', () => {
-    const { site } = synthesize('dev');
-    site.hasResourceProperties('AWS::CloudFront::Distribution', {
-      DistributionConfig: Match.not(Match.objectLike({ WebACLId: Match.anyValue() })),
+describe('CloudFront Free plan', () => {
+  for (const stageName of ['dev', 'prod'] as const) {
+    it(`${stageName} subscribes its distribution and its own web ACL to the Free plan`, () => {
+      const { site, cert } = synthesize(stageName);
+      cert.resourceCountIs('AWS::WAFv2::WebACL', 1);
+      const webAcl = Object.values(cert.findResources('AWS::WAFv2::WebACL'))[0];
+      assert.equal(webAcl.Properties.Scope, 'CLOUDFRONT');
+      assert.ok(webAcl.Properties.Rules.length <= 5, 'the Free plan allows at most five rules');
+      const distributionId = Object.keys(site.findResources('AWS::CloudFront::Distribution'))[0];
+      const webAclId = Object.values(site.findResources('AWS::CloudFront::Distribution'))[0].Properties
+        .DistributionConfig.WebACLId;
+      assert.ok(webAclId);
+      const subscription = Object.values(site.findResources('AWS::PricingPlanManager::Subscription'))[0];
+      assert.equal(subscription.Properties.PlanFamily, 'CloudFront');
+      assert.equal(subscription.Properties.PlanTier, 'FREE');
+      assert.deepEqual(subscription.Properties.ResourceArns[1], webAclId);
+      assert.ok(JSON.stringify(subscription.Properties.ResourceArns[0]).includes(distributionId));
+      assert.ok(!JSON.stringify(site.toJSON()).includes('/account/cloudfront-webacl-arn'));
     });
-    const parameters = Object.values((site.toJSON().Parameters ?? {}) as Record<string, { Default?: string }>);
-    assert.equal(parameters.filter((parameter) => parameter.Default === '/account/cloudfront-webacl-arn').length, 0);
-  });
-
-  it('prod reads WebACLId from /account/cloudfront-webacl-arn', () => {
-    const { site } = synthesize('prod');
-    const parameters = Object.entries(site.toJSON().Parameters as Record<string, { Default: string }>);
-    const webAclParameters = parameters.filter(([, parameter]) => parameter.Default === '/account/cloudfront-webacl-arn');
-    assert.equal(webAclParameters.length, 1);
-    site.hasResourceProperties('AWS::CloudFront::Distribution', {
-      DistributionConfig: { WebACLId: { Ref: webAclParameters[0][0] } },
-    });
-  });
+  }
 });
 
 describe('domains', () => {
