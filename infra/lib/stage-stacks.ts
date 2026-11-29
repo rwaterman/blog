@@ -26,6 +26,7 @@ export function defineStageStacks(app: cdk.App, stage: StageConfig): StageStacks
     stage,
     oidcProvider: shared.oidcProvider,
     certificate: cert.certificate,
+    webAclArn: cert.webAclArn,
     attachDomains: resolveAttachDomains(app),
   });
   return { shared, cert, site };

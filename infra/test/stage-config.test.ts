@@ -51,7 +51,6 @@ describe('resolveStage', () => {
     assert.equal(stage.hostedZoneId, 'Z02783752H850YJ2Z0LST');
     assert.equal(stage.zoneName, 'dev.rickwaterman.com');
     assert.equal(stage.domainName, 'blog.dev.rickwaterman.com');
-    assert.equal(stage.webAcl, false);
     assert.equal(stage.githubEnvironment, 'dev');
   });
 
@@ -61,7 +60,6 @@ describe('resolveStage', () => {
     assert.equal(stage.hostedZoneId, 'Z050080263SGEDSJA265');
     assert.equal(stage.zoneName, 'rickwaterman.com');
     assert.equal(stage.domainName, 'blog.rickwaterman.com');
-    assert.equal(stage.webAcl, true);
     assert.equal(stage.githubEnvironment, 'prod');
   });
 });
