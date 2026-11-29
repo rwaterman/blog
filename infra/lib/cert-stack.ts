@@ -19,7 +19,8 @@ function visibility(metricName: string): wafv2.CfnWebACL.VisibilityConfigPropert
 /**
  * One stage's us-east-1 resources: the CloudFront certificate and the distribution's web ACL.
  * The CloudFront Free plan requires a web ACL that no other distribution uses and allows
- * at most five rules.
+ * at most five rules, a five-minute rate-limit window and no URL-matching rules. It also requires
+ * the distribution to use every edge location.
  */
 export class CertStack extends cdk.Stack {
   public readonly certificate: acm.ICertificate;
@@ -61,7 +62,7 @@ export class CertStack extends cdk.Stack {
           name: 'SiteWideRateLimit',
           priority: 1,
           action: { block: {} },
-          statement: { rateBasedStatement: { aggregateKeyType: 'IP', evaluationWindowSec: 600, limit: 1000 } },
+          statement: { rateBasedStatement: { aggregateKeyType: 'IP', evaluationWindowSec: 300, limit: 1000 } },
           visibilityConfig: visibility(`blog-${stage.envName}-rate`),
         },
         {
